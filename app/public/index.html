@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Ad Analytics Demo</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 900px;
+      margin: 40px auto;
+      line-height: 1.5;
+    }
+
+    .ad {
+      border: 1px solid #ddd;
+      padding: 20px;
+      margin: 24px 0;
+      border-radius: 12px;
+      background: #f8f8f8;
+    }
+
+    .ad button {
+      padding: 10px 16px;
+      cursor: pointer;
+    }
+
+    #click-result {
+      margin-top: 24px;
+      font-weight: bold;
+      color: #333;
+    }
+  </style>
+</head>
+<body>
+  <h1>Demo News Page</h1>
+
+  <p>
+    This is a mock content page. The ads below are fake ads for analytics testing.
+  </p>
+
+  <div
+    class="ad"
+    data-ad-id="ad_cloud_course"
+    data-ad-slot="hero_banner"
+  >
+    <h2>Cloud Engineering Course</h2>
+    <p>Learn AWS, data pipelines, and scalable backend systems.</p>
+    <button data-click-ad="ad_cloud_course">Learn more</button>
+  </div>
+
+  <div
+    class="ad"
+    data-ad-id="ad_gaming_laptop"
+    data-ad-slot="sidebar"
+  >
+    <h2>Gaming Laptop</h2>
+    <p>High-refresh display, strong GPU, student discount available.</p>
+    <button data-click-ad="ad_gaming_laptop">View product</button>
+  </div>
+
+  <p id="click-result"></p>
+
+  <script>
+    const userProfile = window.__USER_PROFILE__ || {
+      session_id: "manual_session",
+      user_type: "unknown",
+      age_bucket: "unknown",
+      device: "desktop"
+    };
+
+    async function track(event) {
+      const response = await fetch("/track", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          ...userProfile,
+          page: window.location.pathname,
+          ...event
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error(`Tracking failed with status ${response.status}`);
+      }
+
+      return await response.json();
+    }
+
+    const seenAds = new Set();
+
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          const ad = entry.target;
+          const adId = ad.dataset.adId;
+
+          if (!seenAds.has(adId)) {
+            seenAds.add(adId);
+
+            track({
+              event_type: "ad_impression",
+              ad_id: adId,
+              ad_slot: ad.dataset.adSlot
+            });
+          }
+        }
+      });
+    }, {
+      threshold: 0.5
+    });
+
+    document.querySelectorAll(".ad").forEach((ad) => {
+      observer.observe(ad);
+    });
+
+    document.querySelectorAll("[data-click-ad]").forEach((button) => {
+      button.addEventListener("click", async () => {
+        const adId = button.dataset.clickAd;
+        const ad = document.querySelector(`[data-ad-id="${adId}"]`);
+
+        await track({
+          event_type: "ad_click",
+          ad_id: adId,
+          ad_slot: ad.dataset.adSlot
+        });
+
+        document.querySelector("#click-result").textContent = `Clicked fake ad: ${adId}`;
+      });
+    });
+  </script>
+</body>
+</html>
